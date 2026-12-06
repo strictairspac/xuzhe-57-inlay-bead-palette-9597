@@ -1,12 +1,13 @@
 import { fields, seedRecords } from '../domain/records'
 import { controls } from '../domain/controls'
+import { seedQuote, normalizeQuote, applyPayment, applyPayments, cancelOrder, cutOrder, applyRefund, orderQuote, type PaymentInput } from '../domain/quote'
 import { readState, writeState } from './storage'
 import { evaluate } from '../domain/analysis'
 import { validateFields } from './validation'
 import type { Item, Parameters, Role, Snapshot, State } from './types'
 
 export function createWorkspace() {
-  let current: State = readState() ?? { items: structuredClone(seedRecords), runs: [], handoffs: [], role: 'operator' }
+  let current: State = readState() ?? { items: structuredClone(seedRecords), runs: [], handoffs: [], role: 'operator', quote: seedQuote() }
   const observers = new Set<() => void>()
 
   function commit(next: State) {
@@ -16,6 +17,13 @@ export function createWorkspace() {
       for (const refresh of observers) refresh()
     }
     return error
+  }
+
+  function updateQuote(transform: (state: State) => { quote: State['quote']; error: string }) {
+    if (current.role === 'reader') return '访客仅可查看已有结论。'
+    const { quote, error } = transform(current)
+    if (error) return error
+    return commit({ ...current, quote })
   }
 
   return {
@@ -65,6 +73,24 @@ export function createWorkspace() {
       if (current.handoffs.some(handoff => handoff.runId === runId)) return '这份记录已签发。'
       const handoffs = [{ runId, at: new Date().toISOString(), note: note.trim() }, ...current.handoffs]
       return commit({ ...current, handoffs })
+    },
+    pay(orderId: string, amountCents: number) {
+      return updateQuote(state => applyPayment(state.quote, orderId, amountCents))
+    },
+    payMany(payments: PaymentInput[]) {
+      return updateQuote(state => applyPayments(state.quote, payments))
+    },
+    cancel(orderId: string) {
+      return updateQuote(state => cancelOrder(state.quote, orderId))
+    },
+    cut(orderId: string) {
+      return updateQuote(state => cutOrder(state.quote, orderId))
+    },
+    refund(refundId: string, fail: boolean) {
+      return updateQuote(state => applyRefund(state.quote, refundId, fail))
+    },
+    quoteFor(orderId: string) {
+      return orderQuote(current.quote, orderId)
     },
   }
 }

@@ -16,4 +16,22 @@ export type Parameters = Record<string, InputValue>
 export type Role = 'operator' | 'reviewer' | 'reader'
 export type Snapshot = { id: string; at: string; scenario: string; parameters: Parameters; inputs: string[]; result: Result }
 export type Handoff = { runId: string; at: string; note: string }
-export type State = { items: Item[]; runs: Snapshot[]; handoffs: Handoff[]; role: Role }
+
+export type QuoteOrderStatus = 'open' | 'paid' | 'cancelled'
+export type QuoteOrder = {
+  id: string
+  name: string
+  note: string
+  meters: number
+  status: QuoteOrderStatus
+  paidCents: number
+  refundedCents: number
+  paidAt?: string
+  cancelledAt?: string
+}
+export type SpoolPurchase = { id: string; at: string; spools: number; priceCents: number; meters: number; orderIds: string[] }
+export type RefundStatus = 'due' | 'interrupted' | 'done'
+export type Refund = { id: string; orderId: string; amountCents: number; status: RefundStatus; attempts: number; createdAt: string; updatedAt: string; completedAt?: string; lastError?: string }
+export type State = { items: Item[]; runs: Snapshot[]; handoffs: Handoff[]; role: Role; quote: QuoteState }
+export type QuoteState = { orders: QuoteOrder[]; purchases: SpoolPurchase[]; refunds: Refund[]; cutting: CutBatch[] }
+export type CutBatch = { id: string; at: string; spools: number; orderIds: string[] }
